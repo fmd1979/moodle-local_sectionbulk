@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 - 2026-12-06
+- Added explicit policies for active Quiz attempts: skip, apply timing, or submit pending attempts with saved responses.
+- Forced submission uses Moodle quiz APIs and checks the reviewed attempt IDs.
+- Existing limits and user/group overrides remain protected.
+
 ## 1.3.1 - 2026-12-06
 - Added Quiz time limit operation, preserving existing limits by default.
 - Explicit overwrite option; skips active attempts and preserves overrides.
