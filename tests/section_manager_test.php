@@ -307,6 +307,43 @@ final class section_manager_test extends \advanced_testcase {
         $this->assertSame(1800, (int)$DB->get_field('quiz', 'timelimit', ['id' => $second->id]));
     }
 
+    /** Verify active attempts are protected unless an explicit policy is selected. */
+    public function test_quiz_active_attempt_policies(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $course->id);
+        $gen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $quiz = $gen->create_instance(['course' => $course->id, 'timelimit' => 0]);
+        $qgen = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $category = $qgen->create_question_category(['contextid' => \context_course::instance($course->id)->id]);
+        $question = $qgen->create_question('truefalse', null, ['category' => $category->id]);
+        quiz_add_quiz_question($question->id, $quiz);
+        $this->setUser($student);
+        $attempt = $gen->create_attempt($quiz->id, $student->id);
+        $this->setAdminUser();
+        $data = (object)['scope' => 'course', 'courseids' => (string)$course->id,
+            'operation' => 'quiz_timelimit_set', 'quiztargetmode' => 'all', 'quiztimelimit' => 1800];
+        $manager = new section_manager();
+        $this->assertSame(0, $manager->process($data, true)['changes']);
+        $this->assertSame(0, (int)$DB->get_field('quiz', 'timelimit', ['id' => $quiz->id]));
+        $data->quizactivepolicy = 'apply';
+        $this->assertSame(1, $manager->process($data, true)['changes']);
+        $this->assertSame('inprogress', $DB->get_field('quiz_attempts', 'state', ['id' => $attempt->id]));
+        $data->quizactivepolicy = 'finish';
+        $data->quizoverwriteexisting = 1;
+        $data->quiztimelimit = 3600;
+        $preview = $manager->process($data, false);
+        $this->assertSame(1, $preview['changes']);
+        $this->assertSame(0, $manager->process($data, true)['changes']);
+        $data->quizfinishpreview = [$quiz->id => $preview['rows'][0]['finishpreview']];
+        $this->assertSame(1, $manager->process($data, true)['changes']);
+        $this->assertSame('finished', $DB->get_field('quiz_attempts', 'state', ['id' => $attempt->id]));
+        $this->assertSame(3600, (int)$DB->get_field('quiz', 'timelimit', ['id' => $quiz->id]));
+    }
+
     public function test_quiz_highest_grade_for_multiple_attempts(): void {
         global $DB;
         $this->resetAfterTest(true);
