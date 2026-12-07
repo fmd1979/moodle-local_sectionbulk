@@ -157,6 +157,134 @@ final class section_manager_test extends \advanced_testcase {
         $this->assertEmpty($general->availability);
     }
 
+    public function test_lesson_time_limit_is_set_when_disabled(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lessongenerator = $this->getDataGenerator()->get_plugin_generator('mod_lesson');
+        $lesson = $lessongenerator->create_instance([
+            'course' => $course->id,
+            'name' => 'Lesson without limit',
+            'timelimit' => 0,
+            'allowofflineattempts' => 0,
+        ]);
+
+        $data = (object)[
+            'scope' => 'course',
+            'courseids' => (string)$course->id,
+            'operation' => 'lesson_timelimit_set',
+            'lessontargetmode' => 'all',
+            'lessonsectionnumber' => '',
+            'lessonallmatches' => 0,
+            'lessontimelimit' => 1800,
+            'lessonoverwriteexisting' => 0,
+        ];
+
+        $manager = new section_manager();
+        $result = $manager->process($data, true);
+
+        $this->assertSame(1, $result['changes']);
+        $this->assertSame(1800, (int)$DB->get_field('lesson', 'timelimit', ['id' => $lesson->id], MUST_EXIST));
+    }
+
+    public function test_lesson_existing_time_limit_is_preserved_by_default(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lessongenerator = $this->getDataGenerator()->get_plugin_generator('mod_lesson');
+        $lesson = $lessongenerator->create_instance([
+            'course' => $course->id,
+            'name' => 'Lesson with limit',
+            'timelimit' => 900,
+            'allowofflineattempts' => 0,
+        ]);
+
+        $data = (object)[
+            'scope' => 'course',
+            'courseids' => (string)$course->id,
+            'operation' => 'lesson_timelimit_set',
+            'lessontargetmode' => 'all',
+            'lessonsectionnumber' => '',
+            'lessonallmatches' => 0,
+            'lessontimelimit' => 1800,
+            'lessonoverwriteexisting' => 0,
+        ];
+
+        $manager = new section_manager();
+        $result = $manager->process($data, true);
+
+        $this->assertSame(0, $result['changes']);
+        $this->assertSame(900, (int)$DB->get_field('lesson', 'timelimit', ['id' => $lesson->id], MUST_EXIST));
+    }
+
+    public function test_lesson_existing_time_limit_can_be_overwritten_explicitly(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lessongenerator = $this->getDataGenerator()->get_plugin_generator('mod_lesson');
+        $lesson = $lessongenerator->create_instance([
+            'course' => $course->id,
+            'name' => 'Lesson to overwrite',
+            'timelimit' => 900,
+            'allowofflineattempts' => 0,
+        ]);
+
+        $data = (object)[
+            'scope' => 'course',
+            'courseids' => (string)$course->id,
+            'operation' => 'lesson_timelimit_set',
+            'lessontargetmode' => 'all',
+            'lessonsectionnumber' => '',
+            'lessonallmatches' => 0,
+            'lessontimelimit' => 1800,
+            'lessonoverwriteexisting' => 1,
+        ];
+
+        $manager = new section_manager();
+        $result = $manager->process($data, true);
+
+        $this->assertSame(1, $result['changes']);
+        $this->assertSame(1800, (int)$DB->get_field('lesson', 'timelimit', ['id' => $lesson->id], MUST_EXIST));
+    }
+
+    public function test_lesson_with_offline_attempts_is_not_changed(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lessongenerator = $this->getDataGenerator()->get_plugin_generator('mod_lesson');
+        $lesson = $lessongenerator->create_instance([
+            'course' => $course->id,
+            'name' => 'Offline Lesson',
+            'timelimit' => 0,
+            'allowofflineattempts' => 1,
+        ]);
+
+        $data = (object)[
+            'scope' => 'course',
+            'courseids' => (string)$course->id,
+            'operation' => 'lesson_timelimit_set',
+            'lessontargetmode' => 'all',
+            'lessonsectionnumber' => '',
+            'lessonallmatches' => 0,
+            'lessontimelimit' => 1800,
+            'lessonoverwriteexisting' => 0,
+        ];
+
+        $manager = new section_manager();
+        $result = $manager->process($data, true);
+
+        $this->assertSame(0, $result['changes']);
+        $this->assertSame(0, (int)$DB->get_field('lesson', 'timelimit', ['id' => $lesson->id], MUST_EXIST));
+    }
+
     public function test_quiz_highest_grade_for_multiple_attempts(): void {
         global $DB;
         $this->resetAfterTest(true);
