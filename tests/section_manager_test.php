@@ -285,6 +285,28 @@ final class section_manager_test extends \advanced_testcase {
         $this->assertSame(0, (int)$DB->get_field('lesson', 'timelimit', ['id' => $lesson->id], MUST_EXIST));
     }
 
+    /** Verify preview, activation, preservation, and explicit overwrite. */
+    public function test_quiz_timelimit_preserves_existing(): void {
+        global $DB;
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $gen = $this->getDataGenerator()->get_plugin_generator('mod_quiz');
+        $first = $gen->create_instance(['course' => $course->id, 'timelimit' => 0]);
+        $second = $gen->create_instance(['course' => $course->id, 'timelimit' => 900]);
+        $data = (object)['scope' => 'course', 'courseids' => (string)$course->id,
+            'operation' => 'quiz_timelimit_set', 'quiztargetmode' => 'all', 'quiztimelimit' => 1800];
+        $manager = new section_manager();
+        $this->assertSame(1, $manager->process($data, false)['changes']);
+        $this->assertSame(0, (int)$DB->get_field('quiz', 'timelimit', ['id' => $first->id]));
+        $this->assertSame(1, $manager->process($data, true)['changes']);
+        $this->assertSame(1800, (int)$DB->get_field('quiz', 'timelimit', ['id' => $first->id]));
+        $this->assertSame(900, (int)$DB->get_field('quiz', 'timelimit', ['id' => $second->id]));
+        $data->quizoverwriteexisting = 1;
+        $this->assertSame(1, $manager->process($data, true)['changes']);
+        $this->assertSame(1800, (int)$DB->get_field('quiz', 'timelimit', ['id' => $second->id]));
+    }
+
     public function test_quiz_highest_grade_for_multiple_attempts(): void {
         global $DB;
         $this->resetAfterTest(true);
