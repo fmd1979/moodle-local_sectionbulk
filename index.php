@@ -90,6 +90,8 @@ if ($confirm) {
     }
 
     $data = (object)$preview['data'];
+    $data->quizfinishpreview = $preview['quizfinishpreview'] ?? [];
+    unset($SESSION->local_sectionbulk_preview);
     $result = $manager->process($data, true);
     unset($SESSION->local_sectionbulk_preview);
 
@@ -134,10 +136,17 @@ if ($data && !empty($data->preview)) {
 
     if ($result['changes'] > 0) {
         $token = random_string(24);
+        $finishpreview = [];
+        foreach ($result['rows'] as $row) {
+            if (isset($row['finishpreview'])) {
+                $finishpreview[$row['finishpreview']['quizid']] = $row['finishpreview'];
+            }
+        }
         $SESSION->local_sectionbulk_preview = [
             'token' => $token,
             'time' => time(),
             'data' => (array)$data,
+            'quizfinishpreview' => $finishpreview,
         ];
 
         echo html_writer::div(get_string('confirmation', 'local_sectionbulk'), 'alert alert-danger mt-3');
