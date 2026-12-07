@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-$string['pluginname'] = 'Bulk sections and quizzes manager';
+$string['pluginname'] = 'Bulk sections, quizzes and lessons manager';
 $string['sectionbulk:manage'] = 'Manage sections and quizzes in bulk';
 $string['intro'] = 'Preview and apply bulk changes to course sections, quizzes and Lesson activities. A preview is always required before changes can be applied.';
 $string['credits'] = 'Developed by SiteEcuador · Msg. Franklin Moya';
@@ -158,8 +158,8 @@ $string['validation_lessonname'] = 'Enter the exact Lesson name.';
 $string['validation_lessonidnumber'] = 'Enter the Lesson activity ID number.';
 $string['validation_lessonsectionnumber'] = 'Enter a valid section number or leave the field empty.';
 $string['validation_lessontimelimit'] = 'The Lesson time limit must be greater than zero.';
-$string['eventbulkchangeapplied'] = 'Bulk section and quiz changes applied';
-$string['eventdescription'] = 'The user with id {$a} applied bulk course changes using the Bulk sections and quizzes manager.';
+$string['eventbulkchangeapplied'] = 'Bulk section, quiz and lesson changes applied';
+$string['eventdescription'] = 'The user with id {$a} applied bulk course changes using the Bulk sections, quizzes and lessons manager.';
 $string['detail_sectionnotfound'] = 'The target section was not found in this course.';
 $string['detail_duplicate'] = '{$a} matching sections were found; skipped for safety.';
 $string['detail_formatnosections'] = 'Course format {$a} does not use sections.';
