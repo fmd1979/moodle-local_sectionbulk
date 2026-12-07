@@ -77,6 +77,7 @@ class bulk_form extends \moodleform {
             'quiz_attempts_set' => get_string('op_quiz_attempts_set', 'local_sectionbulk'),
             'quiz_grademethod_set' => get_string('op_quiz_grademethod_set', 'local_sectionbulk'),
             'quiz_highest_multiattempt' => get_string('op_quiz_highest_multiattempt', 'local_sectionbulk'),
+            'lesson_timelimit_set' => get_string('op_lesson_timelimit_set', 'local_sectionbulk'),
         ];
         $mform->addElement('select', 'operation', get_string('operation', 'local_sectionbulk'), $operations);
 
@@ -84,10 +85,16 @@ class bulk_form extends \moodleform {
             'quiz_open_set', 'quiz_close_set', 'quiz_range_set', 'quiz_open_remove', 'quiz_close_remove',
             'quiz_dates_remove', 'quiz_attempts_set', 'quiz_grademethod_set', 'quiz_highest_multiattempt',
         ];
-        $sectionoperations = array_values(array_diff(array_keys($operations), $quizoperations));
+        $lessonoperations = ['lesson_timelimit_set'];
+        $sectionoperations = array_values(array_diff(
+            array_keys($operations),
+            array_merge($quizoperations, $lessonoperations)
+        ));
+        $nonquizoperations = array_values(array_diff(array_keys($operations), $quizoperations));
+        $nonlessonoperations = array_values(array_diff(array_keys($operations), $lessonoperations));
 
         $mform->addElement('header', 'sectionhdr', get_string('sectiontarget', 'local_sectionbulk'));
-        $mform->hideIf('sectionhdr', 'operation', 'in', array_merge($quizoperations, ['section_create']));
+        $mform->hideIf('sectionhdr', 'operation', 'in', array_merge($quizoperations, $lessonoperations, ['section_create']));
         $mform->addElement('select', 'sectionmode', get_string('sectionmode', 'local_sectionbulk'), [
             'all' => get_string('sectionmode_all', 'local_sectionbulk'),
             'number' => get_string('sectionmode_number', 'local_sectionbulk'),
@@ -95,29 +102,29 @@ class bulk_form extends \moodleform {
             'name' => get_string('sectionmode_name', 'local_sectionbulk'),
         ]);
         $mform->setDefault('sectionmode', 'number');
-        $mform->hideIf('sectionmode', 'operation', 'in', array_merge($quizoperations, ['section_create']));
+        $mform->hideIf('sectionmode', 'operation', 'in', array_merge($quizoperations, $lessonoperations, ['section_create']));
 
         $mform->addElement('text', 'sectionnumber', get_string('sectionnumber', 'local_sectionbulk'));
         $mform->setType('sectionnumber', PARAM_INT);
         $mform->setDefault('sectionnumber', 1);
         $mform->hideIf('sectionnumber', 'sectionmode', 'neq', 'number');
-        $mform->hideIf('sectionnumber', 'operation', 'in', array_merge($quizoperations, ['section_create']));
+        $mform->hideIf('sectionnumber', 'operation', 'in', array_merge($quizoperations, $lessonoperations, ['section_create']));
 
         $mform->addElement('text', 'sectionnumbers', get_string('sectionnumbers', 'local_sectionbulk'));
         $mform->setType('sectionnumbers', PARAM_RAW_TRIMMED);
         $mform->addHelpButton('sectionnumbers', 'sectionnumbers', 'local_sectionbulk');
         $mform->hideIf('sectionnumbers', 'sectionmode', 'neq', 'numbers');
-        $mform->hideIf('sectionnumbers', 'operation', 'in', array_merge($quizoperations, ['section_create']));
+        $mform->hideIf('sectionnumbers', 'operation', 'in', array_merge($quizoperations, $lessonoperations, ['section_create']));
 
         $mform->addElement('text', 'sectionname', get_string('sectionname', 'local_sectionbulk'));
         $mform->setType('sectionname', PARAM_TEXT);
         $mform->hideIf('sectionname', 'sectionmode', 'neq', 'name');
-        $mform->hideIf('sectionname', 'operation', 'in', array_merge($quizoperations, ['section_create']));
+        $mform->hideIf('sectionname', 'operation', 'in', array_merge($quizoperations, $lessonoperations, ['section_create']));
 
         $mform->addElement('advcheckbox', 'allmatches', get_string('allmatches', 'local_sectionbulk'));
         $mform->setDefault('allmatches', 0);
         $mform->hideIf('allmatches', 'sectionmode', 'neq', 'name');
-        $mform->hideIf('allmatches', 'operation', 'in', array_merge($quizoperations, ['section_create']));
+        $mform->hideIf('allmatches', 'operation', 'in', array_merge($quizoperations, $lessonoperations, ['section_create']));
 
         $mform->addElement('date_time_selector', 'fromdate', get_string('fromdate', 'local_sectionbulk'));
         $mform->hideIf('fromdate', 'operation', 'in', array_diff(array_keys($operations), ['date_from_set', 'date_range_set']));
@@ -179,34 +186,34 @@ class bulk_form extends \moodleform {
         $mform->hideIf('allowduplicates', 'operation', 'neq', 'section_create');
 
         $mform->addElement('header', 'quizhdr', get_string('quiztarget', 'local_sectionbulk'));
-        $mform->hideIf('quizhdr', 'operation', 'in', $sectionoperations);
+        $mform->hideIf('quizhdr', 'operation', 'in', $nonquizoperations);
         $mform->addElement('select', 'quiztargetmode', get_string('quiztargetmode', 'local_sectionbulk'), [
             'all' => get_string('quiztarget_all', 'local_sectionbulk'),
             'name' => get_string('quiztarget_name', 'local_sectionbulk'),
             'idnumber' => get_string('quiztarget_idnumber', 'local_sectionbulk'),
         ]);
         $mform->setDefault('quiztargetmode', 'all');
-        $mform->hideIf('quiztargetmode', 'operation', 'in', $sectionoperations);
+        $mform->hideIf('quiztargetmode', 'operation', 'in', $nonquizoperations);
 
         $mform->addElement('text', 'quizname', get_string('quizname', 'local_sectionbulk'));
         $mform->setType('quizname', PARAM_TEXT);
         $mform->hideIf('quizname', 'quiztargetmode', 'neq', 'name');
-        $mform->hideIf('quizname', 'operation', 'in', $sectionoperations);
+        $mform->hideIf('quizname', 'operation', 'in', $nonquizoperations);
 
         $mform->addElement('text', 'quizidnumber', get_string('quizidnumber', 'local_sectionbulk'));
         $mform->setType('quizidnumber', PARAM_TEXT);
         $mform->hideIf('quizidnumber', 'quiztargetmode', 'neq', 'idnumber');
-        $mform->hideIf('quizidnumber', 'operation', 'in', $sectionoperations);
+        $mform->hideIf('quizidnumber', 'operation', 'in', $nonquizoperations);
 
         $mform->addElement('text', 'quizsectionnumber', get_string('quizsectionnumber', 'local_sectionbulk'));
         $mform->setType('quizsectionnumber', PARAM_RAW_TRIMMED);
         $mform->addHelpButton('quizsectionnumber', 'quizsectionnumber', 'local_sectionbulk');
-        $mform->hideIf('quizsectionnumber', 'operation', 'in', $sectionoperations);
+        $mform->hideIf('quizsectionnumber', 'operation', 'in', $nonquizoperations);
 
         $mform->addElement('advcheckbox', 'quizallmatches', get_string('quizallmatches', 'local_sectionbulk'));
         $mform->setDefault('quizallmatches', 0);
         $mform->hideIf('quizallmatches', 'quiztargetmode', 'eq', 'all');
-        $mform->hideIf('quizallmatches', 'operation', 'in', $sectionoperations);
+        $mform->hideIf('quizallmatches', 'operation', 'in', $nonquizoperations);
 
         $mform->addElement('date_time_selector', 'quizopen', get_string('quizopen', 'local_sectionbulk'));
         $mform->hideIf('quizopen', 'operation', 'in', array_diff(array_keys($operations), ['quiz_open_set', 'quiz_range_set']));
@@ -239,6 +246,51 @@ class bulk_form extends \moodleform {
             'quiz_grademethod_set', 'quiz_highest_multiattempt',
         ]));
 
+        $mform->addElement('header', 'lessonhdr', get_string('lessontarget', 'local_sectionbulk'));
+        $mform->hideIf('lessonhdr', 'operation', 'in', $nonlessonoperations);
+
+        $mform->addElement('select', 'lessontargetmode', get_string('lessontargetmode', 'local_sectionbulk'), [
+            'all' => get_string('lessontarget_all', 'local_sectionbulk'),
+            'name' => get_string('lessontarget_name', 'local_sectionbulk'),
+            'idnumber' => get_string('lessontarget_idnumber', 'local_sectionbulk'),
+        ]);
+        $mform->setDefault('lessontargetmode', 'all');
+        $mform->hideIf('lessontargetmode', 'operation', 'in', $nonlessonoperations);
+
+        $mform->addElement('text', 'lessonname', get_string('lessonname', 'local_sectionbulk'));
+        $mform->setType('lessonname', PARAM_TEXT);
+        $mform->hideIf('lessonname', 'lessontargetmode', 'neq', 'name');
+        $mform->hideIf('lessonname', 'operation', 'in', $nonlessonoperations);
+
+        $mform->addElement('text', 'lessonidnumber', get_string('lessonidnumber', 'local_sectionbulk'));
+        $mform->setType('lessonidnumber', PARAM_TEXT);
+        $mform->hideIf('lessonidnumber', 'lessontargetmode', 'neq', 'idnumber');
+        $mform->hideIf('lessonidnumber', 'operation', 'in', $nonlessonoperations);
+
+        $mform->addElement('text', 'lessonsectionnumber', get_string('lessonsectionnumber', 'local_sectionbulk'));
+        $mform->setType('lessonsectionnumber', PARAM_RAW_TRIMMED);
+        $mform->addHelpButton('lessonsectionnumber', 'lessonsectionnumber', 'local_sectionbulk');
+        $mform->hideIf('lessonsectionnumber', 'operation', 'in', $nonlessonoperations);
+
+        $mform->addElement('advcheckbox', 'lessonallmatches', get_string('lessonallmatches', 'local_sectionbulk'));
+        $mform->setDefault('lessonallmatches', 0);
+        $mform->hideIf('lessonallmatches', 'lessontargetmode', 'eq', 'all');
+        $mform->hideIf('lessonallmatches', 'operation', 'in', $nonlessonoperations);
+
+        $mform->addElement('duration', 'lessontimelimit', get_string('lessontimelimit', 'local_sectionbulk'));
+        $mform->setDefault('lessontimelimit', 1800);
+        $mform->addHelpButton('lessontimelimit', 'lessontimelimit', 'local_sectionbulk');
+        $mform->hideIf('lessontimelimit', 'operation', 'in', $nonlessonoperations);
+
+        $mform->addElement(
+            'advcheckbox',
+            'lessonoverwriteexisting',
+            get_string('lessonoverwriteexisting', 'local_sectionbulk')
+        );
+        $mform->setDefault('lessonoverwriteexisting', 0);
+        $mform->addHelpButton('lessonoverwriteexisting', 'lessonoverwriteexisting', 'local_sectionbulk');
+        $mform->hideIf('lessonoverwriteexisting', 'operation', 'in', $nonlessonoperations);
+
         // Keep the global Preview action outside the last collapsible fieldset.
         $mform->closeHeaderBefore('preview');
         $mform->addElement('submit', 'preview', get_string('preview', 'local_sectionbulk'), ['class' => 'btn-primary']);
@@ -259,8 +311,9 @@ class bulk_form extends \moodleform {
 
         $operation = (string)$data['operation'];
         $isquiz = str_starts_with($operation, 'quiz_');
+        $islesson = str_starts_with($operation, 'lesson_');
 
-        if (!$isquiz && $operation !== 'section_create') {
+        if (!$isquiz && !$islesson && $operation !== 'section_create') {
             if ($data['sectionmode'] === 'number' && (!isset($data['sectionnumber']) || (int)$data['sectionnumber'] < 0)) {
                 $errors['sectionnumber'] = get_string('validation_sectionnumber', 'local_sectionbulk');
             }
@@ -319,6 +372,23 @@ class bulk_form extends \moodleform {
             }
             if ($operation === 'quiz_attempts_set' && (!isset($data['quizattempts']) || (int)$data['quizattempts'] < 0)) {
                 $errors['quizattempts'] = get_string('validation_quizattempts', 'local_sectionbulk');
+            }
+        }
+
+        if ($islesson) {
+            if (($data['lessontargetmode'] ?? 'all') === 'name' && trim((string)($data['lessonname'] ?? '')) === '') {
+                $errors['lessonname'] = get_string('validation_lessonname', 'local_sectionbulk');
+            }
+            if (($data['lessontargetmode'] ?? 'all') === 'idnumber'
+                    && trim((string)($data['lessonidnumber'] ?? '')) === '') {
+                $errors['lessonidnumber'] = get_string('validation_lessonidnumber', 'local_sectionbulk');
+            }
+            if (trim((string)($data['lessonsectionnumber'] ?? '')) !== ''
+                    && (!ctype_digit((string)$data['lessonsectionnumber']) || (int)$data['lessonsectionnumber'] < 0)) {
+                $errors['lessonsectionnumber'] = get_string('validation_lessonsectionnumber', 'local_sectionbulk');
+            }
+            if (!isset($data['lessontimelimit']) || (int)$data['lessontimelimit'] <= 0) {
+                $errors['lessontimelimit'] = get_string('validation_lessontimelimit', 'local_sectionbulk');
             }
         }
 
