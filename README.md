@@ -111,11 +111,11 @@ Safety behaviour:
 
 ## Upgrade
 
-Replace the previous `/local/sectionbulk` directory with the 1.2.0 files and visit **Site administration > Notifications**. No database schema migration is required.
+Replace the previous `/local/sectionbulk` directory with the 1.3.0 files and visit **Site administration > Notifications**. No database schema migration is required.
 
 ## Marketplace preparation
 
-Version 1.2.0 includes repository-ready GitHub Actions for Moodle Plugin CI, PHPUnit coverage for key bulk behaviours, public issue templates, security and contribution guidance, and a Marketplace submission checklist. Before submission, the CI matrix must pass in the public repository and the plugin should be manually tested on staging sites matching the Moodle/PHP/database combinations claimed in Marketplace.
+Version 1.3.0 includes repository-ready GitHub Actions for Moodle Plugin CI, PHPUnit coverage for key bulk behaviours, public issue templates, security and contribution guidance, and a Marketplace submission checklist. Before submission, the CI matrix must pass in the public repository and the plugin should be manually tested on staging sites matching the Moodle/PHP/database combinations claimed in Marketplace.
 
 See `MARKETPLACE.md`, `CONTRIBUTING.md`, `SECURITY.md`, and `RELEASING.md`.
 
