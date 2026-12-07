@@ -76,6 +76,7 @@ class bulk_form extends \moodleform {
             'quiz_dates_remove' => get_string('op_quiz_dates_remove', 'local_sectionbulk'),
             'quiz_attempts_set' => get_string('op_quiz_attempts_set', 'local_sectionbulk'),
             'quiz_grademethod_set' => get_string('op_quiz_grademethod_set', 'local_sectionbulk'),
+            'quiz_timelimit_set' => get_string('op_quiz_timelimit_set', 'local_sectionbulk'),
             'quiz_highest_multiattempt' => get_string('op_quiz_highest_multiattempt', 'local_sectionbulk'),
             'lesson_timelimit_set' => get_string('op_lesson_timelimit_set', 'local_sectionbulk'),
         ];
@@ -83,7 +84,7 @@ class bulk_form extends \moodleform {
 
         $quizoperations = [
             'quiz_open_set', 'quiz_close_set', 'quiz_range_set', 'quiz_open_remove', 'quiz_close_remove',
-            'quiz_dates_remove', 'quiz_attempts_set', 'quiz_grademethod_set', 'quiz_highest_multiattempt',
+            'quiz_dates_remove', 'quiz_attempts_set', 'quiz_grademethod_set', 'quiz_highest_multiattempt', 'quiz_timelimit_set',
         ];
         $lessonoperations = ['lesson_timelimit_set'];
         $sectionoperations = array_values(array_diff(
@@ -227,6 +228,17 @@ class bulk_form extends \moodleform {
         $mform->addHelpButton('quizattempts', 'quizattempts', 'local_sectionbulk');
         $mform->hideIf('quizattempts', 'operation', 'neq', 'quiz_attempts_set');
 
+        $mform->addElement('duration', 'quiztimelimit', get_string('quiztimelimit', 'local_sectionbulk'));
+        $mform->setDefault('quiztimelimit', 1800);
+        $mform->hideIf('quiztimelimit', 'operation', 'neq', 'quiz_timelimit_set');
+
+        $mform->addElement('advcheckbox', 'quizoverwriteexisting', get_string('quizoverwriteexisting', 'local_sectionbulk'));
+        $mform->setDefault('quizoverwriteexisting', 0);
+        $mform->hideIf('quizoverwriteexisting', 'operation', 'neq', 'quiz_timelimit_set');
+
+        $mform->addElement('static', 'quiztimelimitnotice', '', get_string('quiztimelimitnotice', 'local_sectionbulk'));
+        $mform->hideIf('quiztimelimitnotice', 'operation', 'neq', 'quiz_timelimit_set');
+
         $mform->addElement('select', 'quizgrademethod', get_string('quizgrademethod', 'local_sectionbulk'), [
             1 => get_string('quizgrademethod_highest', 'local_sectionbulk'),
             2 => get_string('quizgrademethod_average', 'local_sectionbulk'),
@@ -357,6 +369,10 @@ class bulk_form extends \moodleform {
         }
 
         if ($isquiz) {
+            if ($operation === 'quiz_timelimit_set' && ((int)($data['quiztimelimit'] ?? 0) <= 0
+                    || (int)$data['quiztimelimit'] > 2147483647)) {
+                $errors['quiztimelimit'] = get_string('validation_quiztimelimit', 'local_sectionbulk');
+            }
             if (($data['quiztargetmode'] ?? 'all') === 'name' && trim((string)($data['quizname'] ?? '')) === '') {
                 $errors['quizname'] = get_string('validation_quizname', 'local_sectionbulk');
             }
