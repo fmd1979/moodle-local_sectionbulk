@@ -65,6 +65,10 @@ Available operations:
 
 When the grading method changes, the administrator can choose to recompute final quiz grades and update the Moodle gradebook. Quiz date changes also refresh quiz calendar events and open-attempt timing state.
 
+## Quiz time limits
+
+Use **Quiz — set Time limit** with a positive duration. Existing limits remain unchanged unless overwrite is selected. Quizzes with active student attempts are skipped; user/group overrides are retained. Run outside exam hours.
+
 ## Lesson operations
 
 Lesson activities can be targeted by:
