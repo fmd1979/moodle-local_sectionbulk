@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 - 2026-12-06
+- Added Quiz time limit operation, preserving existing limits by default.
+- Explicit overwrite option; skips active attempts and preserves overrides.
+
 ## 1.3.0 - 2026-12-06
 - Added bulk Lesson activity time-limit management.
 - By default, only Lesson activities with no time limit (`timelimit = 0`) are changed.
