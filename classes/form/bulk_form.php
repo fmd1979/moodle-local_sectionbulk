@@ -236,6 +236,14 @@ class bulk_form extends \moodleform {
         $mform->setDefault('quizoverwriteexisting', 0);
         $mform->hideIf('quizoverwriteexisting', 'operation', 'neq', 'quiz_timelimit_set');
 
+        $mform->addElement('select', 'quizactivepolicy', get_string('quizactivepolicy', 'local_sectionbulk'), [
+            'skip' => get_string('quizactive_skip', 'local_sectionbulk'),
+            'apply' => get_string('quizactive_apply', 'local_sectionbulk'),
+            'finish' => get_string('quizactive_finish', 'local_sectionbulk'),
+        ]);
+        $mform->setDefault('quizactivepolicy', 'skip');
+        $mform->hideIf('quizactivepolicy', 'operation', 'neq', 'quiz_timelimit_set');
+
         $mform->addElement('static', 'quiztimelimitnotice', '', get_string('quiztimelimitnotice', 'local_sectionbulk'));
         $mform->hideIf('quiztimelimitnotice', 'operation', 'neq', 'quiz_timelimit_set');
 
@@ -369,6 +377,10 @@ class bulk_form extends \moodleform {
         }
 
         if ($isquiz) {
+            if ($operation === 'quiz_timelimit_set' && !in_array($data['quizactivepolicy'] ?? 'skip',
+                    ['skip', 'apply', 'finish'], true)) {
+                $errors['quizactivepolicy'] = get_string('validation_quizactivepolicy', 'local_sectionbulk');
+            }
             if ($operation === 'quiz_timelimit_set' && ((int)($data['quiztimelimit'] ?? 0) <= 0
                     || (int)$data['quiztimelimit'] > 2147483647)) {
                 $errors['quiztimelimit'] = get_string('validation_quiztimelimit', 'local_sectionbulk');
