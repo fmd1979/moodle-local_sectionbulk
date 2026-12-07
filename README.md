@@ -1,4 +1,4 @@
-# Bulk Sections & Quizzes Manager (`local_sectionbulk`)
+# Bulk Sections, Quizzes & Lessons Manager (`local_sectionbulk`)
 
 A Moodle local plugin for previewing and applying bulk changes to course sections, quizzes and Lesson activities from the web administration interface, without using CLI scripts.
 
