@@ -1,7 +1,7 @@
 # Moodle Marketplace submission notes
 
 ## Listing name
-**Bulk Sections & Quizzes Manager**
+**Bulk Sections, Quizzes & Lessons Manager**
 
 ## Component
 `local_sectionbulk`
