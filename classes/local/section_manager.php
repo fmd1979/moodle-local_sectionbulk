@@ -29,9 +29,10 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->dirroot . '/course/lib.php');
 require_once($CFG->dirroot . '/mod/quiz/lib.php');
 require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+require_once($CFG->dirroot . '/mod/lesson/lib.php');
 
 /**
- * Executes bulk section and quiz operations.
+ * Executes bulk section, quiz and lesson operations.
  */
 class section_manager {
     /** @var \moodle_database */
@@ -48,6 +49,7 @@ class section_manager {
         $changes = 0;
         $changedcourses = [];
         $isquizoperation = str_starts_with((string)$data->operation, 'quiz_');
+        $islessonoperation = str_starts_with((string)$data->operation, 'lesson_');
 
         foreach ($courses as $course) {
             if ($isquizoperation) {
@@ -66,6 +68,44 @@ class section_manager {
 
                 foreach ($quizzes as $quiz) {
                     $row = $this->process_quiz($course, $quiz, $data, $apply);
+                    $rows[] = $row;
+                    if ($row['changed']) {
+                        $changes++;
+                        if ($apply) {
+                            $changedcourses[$course->id] = true;
+                        }
+                    }
+                }
+                continue;
+            }
+
+            if ($islessonoperation) {
+                $lessons = $this->find_lessons($course->id, $data);
+                if (!$lessons) {
+                    $rows[] = $this->row_target(
+                        $course,
+                        '-',
+                        'skipped',
+                        get_string('detail_lessonnotfound', 'local_sectionbulk'),
+                        false
+                    );
+                    continue;
+                }
+
+                if (count($lessons) > 1 && ($data->lessontargetmode ?? 'all') !== 'all'
+                        && empty($data->lessonallmatches)) {
+                    $rows[] = $this->row_target(
+                        $course,
+                        '-',
+                        'skipped',
+                        get_string('detail_lessonduplicate', 'local_sectionbulk', count($lessons)),
+                        false
+                    );
+                    continue;
+                }
+
+                foreach ($lessons as $lesson) {
+                    $row = $this->process_lesson($course, $lesson, $data, $apply);
                     $rows[] = $row;
                     if ($row['changed']) {
                         $changes++;
@@ -252,6 +292,186 @@ class section_manager {
         }
 
         return $records;
+    }
+
+    /**
+     * Find Lesson activities matching the target configuration.
+     *
+     * @param int $courseid Course ID.
+     * @param \stdClass $data Submitted form data.
+     * @return array
+     */
+    private function find_lessons(int $courseid, \stdClass $data): array {
+        $lessonmodule = $this->db->get_record('modules', ['name' => 'lesson'], 'id', MUST_EXIST);
+        $params = [
+            'courseid' => $courseid,
+            'moduleid' => $lessonmodule->id,
+        ];
+        $where = [
+            'l.course = :courseid',
+            'cm.course = l.course',
+            'cm.module = :moduleid',
+            'cm.instance = l.id',
+            'cm.deletioninprogress = 0',
+        ];
+
+        $targetmode = (string)($data->lessontargetmode ?? 'all');
+        if ($targetmode === 'name') {
+            $where[] = 'l.name = :lessonname';
+            $params['lessonname'] = trim((string)$data->lessonname);
+        } elseif ($targetmode === 'idnumber') {
+            $where[] = 'cm.idnumber = :lessonidnumber';
+            $params['lessonidnumber'] = trim((string)$data->lessonidnumber);
+        }
+
+        if (isset($data->lessonsectionnumber) && trim((string)$data->lessonsectionnumber) !== '') {
+            $where[] = 'cs.section = :lessonsectionnumber';
+            $params['lessonsectionnumber'] = (int)$data->lessonsectionnumber;
+        }
+
+        $sql = "SELECT l.*, cm.id AS cmid, cm.idnumber AS cmidnumber,
+                       cs.section AS sectionnumber, cs.name AS sectionname
+                  FROM {lesson} l
+                  JOIN {course_modules} cm ON cm.instance = l.id
+                  JOIN {course_sections} cs ON cs.id = cm.section
+                 WHERE " . implode(' AND ', $where) . "
+              ORDER BY cs.section ASC, l.name ASC, l.id ASC";
+
+        $records = $this->db->get_records_sql($sql, $params);
+
+        if ($targetmode === 'name') {
+            $name = trim((string)$data->lessonname);
+            foreach ($records as $key => $lesson) {
+                if ((string)$lesson->name !== $name) {
+                    unset($records[$key]);
+                }
+            }
+        }
+
+        return $records;
+    }
+
+    /**
+     * Process a Lesson time-limit operation.
+     *
+     * By default, only lessons with timelimit = 0 are changed. Existing limits are
+     * reported and preserved unless lessonoverwriteexisting is explicitly enabled.
+     *
+     * @param \stdClass $course Course record.
+     * @param \stdClass $lesson Lesson record with course-module metadata.
+     * @param \stdClass $data Submitted form data.
+     * @param bool $apply Whether to write changes.
+     * @return array Result row.
+     */
+    private function process_lesson(
+        \stdClass $course,
+        \stdClass $lesson,
+        \stdClass $data,
+        bool $apply
+    ): array {
+        $current = (int)$lesson->timelimit;
+        $requested = (int)$data->lessontimelimit;
+        $overwrite = !empty($data->lessonoverwriteexisting);
+        $overridenote = $this->lesson_override_note((int)$lesson->id);
+
+        if ($requested <= 0) {
+            return $this->lesson_row(
+                $course,
+                $lesson,
+                'error',
+                get_string('detail_lessoninvalidlimit', 'local_sectionbulk'),
+                false
+            );
+        }
+
+        // Moodle does not allow offline Lesson attempts together with a time limit.
+        if (!empty($lesson->allowofflineattempts)) {
+            return $this->lesson_row(
+                $course,
+                $lesson,
+                'skipped',
+                get_string('detail_lessonofflineenabled', 'local_sectionbulk') . $overridenote,
+                false
+            );
+        }
+
+        if ($current > 0 && !$overwrite) {
+            return $this->lesson_row(
+                $course,
+                $lesson,
+                'unchanged',
+                get_string('detail_lessonexistinglimit', 'local_sectionbulk', format_time($current)) . $overridenote,
+                false
+            );
+        }
+
+        if ($current === $requested) {
+            return $this->lesson_row(
+                $course,
+                $lesson,
+                'unchanged',
+                get_string('detail_lessonalreadylimit', 'local_sectionbulk', format_time($current)) . $overridenote,
+                false
+            );
+        }
+
+        if ($current > 0) {
+            $message = get_string('detail_lessonoverwrite', 'local_sectionbulk', [
+                'old' => format_time($current),
+                'new' => format_time($requested),
+            ]);
+        } else {
+            $message = get_string('detail_lessonset', 'local_sectionbulk', format_time($requested));
+        }
+        $message .= $overridenote;
+
+        if (!$apply) {
+            return $this->lesson_row($course, $lesson, 'changed', $message, true);
+        }
+
+        try {
+            $this->db->update_record('lesson', (object)[
+                'id' => (int)$lesson->id,
+                'timelimit' => $requested,
+                'timemodified' => time(),
+            ]);
+
+            $cm = get_coursemodule_from_id(
+                'lesson',
+                (int)$lesson->cmid,
+                (int)$course->id,
+                false,
+                MUST_EXIST
+            );
+            $context = \context_module::instance($cm->id);
+            \core\event\course_module_updated::create_from_cm($cm, $context)->trigger();
+
+            return $this->lesson_row($course, $lesson, 'applied', $message, true);
+        } catch (\Throwable $e) {
+            return $this->lesson_row($course, $lesson, 'error', $e->getMessage(), false);
+        }
+    }
+
+    /**
+     * Return a note when Lesson time-limit overrides exist.
+     *
+     * Overrides are intentionally not modified by this bulk operation.
+     *
+     * @param int $lessonid Lesson ID.
+     * @return string
+     */
+    private function lesson_override_note(int $lessonid): string {
+        $count = $this->db->count_records_select(
+            'lesson_overrides',
+            'lessonid = :lessonid AND timelimit IS NOT NULL',
+            ['lessonid' => $lessonid]
+        );
+
+        if ($count === 0) {
+            return '';
+        }
+
+        return ' ' . get_string('detail_lessonoverrides', 'local_sectionbulk', $count);
     }
 
     private function process_create_section(\stdClass $course, \stdClass $data, bool $apply): array {
@@ -781,6 +1001,34 @@ class section_manager {
             'quiz' => format_string($quiz->name),
             'section' => $section,
         ]);
+        return $this->row_target($course, $target, $status, $details, $changed);
+    }
+
+    /**
+     * Build a result row for a Lesson activity.
+     *
+     * @param \stdClass $course Course record.
+     * @param \stdClass $lesson Lesson record.
+     * @param string $status Status key.
+     * @param string $details Details.
+     * @param bool $changed Whether a change is proposed/applied.
+     * @return array
+     */
+    private function lesson_row(
+        \stdClass $course,
+        \stdClass $lesson,
+        string $status,
+        string $details,
+        bool $changed
+    ): array {
+        $section = !empty($lesson->sectionname)
+            ? format_string($lesson->sectionname) . ' (#' . (int)$lesson->sectionnumber . ')'
+            : get_string('section') . ' #' . (int)$lesson->sectionnumber;
+        $target = get_string('lessonlabel', 'local_sectionbulk', [
+            'lesson' => format_string($lesson->name),
+            'section' => $section,
+        ]);
+
         return $this->row_target($course, $target, $status, $details, $changed);
     }
 
