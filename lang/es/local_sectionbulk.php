@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-$string['pluginname'] = 'Gestor masivo de secciones y cuestionarios';
+$string['pluginname'] = 'Gestor masivo de secciones, cuestionarios y lecciones';
 $string['sectionbulk:manage'] = 'Gestionar secciones y cuestionarios de forma masiva';
 $string['intro'] = 'Permite previsualizar y aplicar cambios masivos en secciones, cuestionarios y actividades Lección. Siempre se exige una vista previa antes de aplicar cambios.';
 $string['credits'] = 'Desarrollado por SiteEcuador · Msg. Franklin Moya';
@@ -158,8 +158,8 @@ $string['validation_lessonname'] = 'Ingresa el nombre exacto de la actividad Lec
 $string['validation_lessonidnumber'] = 'Ingresa el ID number de la actividad Lección.';
 $string['validation_lessonsectionnumber'] = 'Ingresa un número de sección válido o deja el campo vacío.';
 $string['validation_lessontimelimit'] = 'El límite de tiempo de la Lección debe ser mayor que cero.';
-$string['eventbulkchangeapplied'] = 'Cambios masivos de secciones y cuestionarios aplicados';
-$string['eventdescription'] = 'El usuario con id {$a} aplicó cambios masivos mediante el Gestor masivo de secciones y cuestionarios.';
+$string['eventbulkchangeapplied'] = 'Cambios masivos de secciones, cuestionarios y lecciones aplicados';
+$string['eventdescription'] = 'El usuario con id {$a} aplicó cambios masivos mediante el Gestor masivo de secciones, cuestionarios y lecciones.';
 $string['detail_sectionnotfound'] = 'No se encontró la sección objetivo en este curso.';
 $string['detail_duplicate'] = 'Se encontraron {$a} secciones coincidentes; se omitió por seguridad.';
 $string['detail_formatnosections'] = 'El formato de curso {$a} no utiliza secciones.';
