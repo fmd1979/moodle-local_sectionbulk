@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_sectionbulk';
-$plugin->version = 2026093002;
+$plugin->version = 2026120601;
 $plugin->requires = 2023100900; // Moodle 4.3.
-$plugin->supported = [403, 502];
+$plugin->supported = [403, 503];
 $plugin->maturity = MATURITY_RC;
-$plugin->release = '1.2.2';
+$plugin->release = '1.3.0';
