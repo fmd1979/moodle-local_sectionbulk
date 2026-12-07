@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 - 2026-12-06
+- Added bulk Lesson activity time-limit management.
+- By default, only Lesson activities with no time limit (`timelimit = 0`) are changed.
+- Existing Lesson time limits are shown in Preview and preserved unless overwrite is explicitly enabled.
+- Added Lesson targeting by all activities, exact name, activity ID number and optional section number.
+- Added safety handling for Lesson activities that allow offline attempts; these are skipped because Moodle does not allow offline attempts together with a time limit.
+- User/group Lesson time-limit overrides are reported and are never modified by this operation.
+- Added PHPUnit coverage for disabled, existing, overwrite and offline-attempt Lesson scenarios.
+- Declared Moodle 5.3 LTS support.
+
+
 ## 1.2.2 - 2026-09-30
 - Moved the global Preview button outside the Quiz target collapsible section.
 - Preview now renders as a general form action for both section and quiz operations.
