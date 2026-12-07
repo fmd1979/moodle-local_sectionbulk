@@ -67,7 +67,7 @@ When the grading method changes, the administrator can choose to recompute final
 
 ## Quiz time limits
 
-Use **Quiz — set Time limit** with a positive duration. Existing limits remain unchanged unless overwrite is selected. Quizzes with active student attempts are skipped; user/group overrides are retained. Run outside exam hours.
+Use **Quiz — set Time limit** with a positive duration. Existing limits remain unchanged unless overwrite is selected. Choose whether to skip quizzes with active attempts (default), apply the new limit without forced submission, or explicitly submit active/overdue attempts with saved responses and apply the limit. Forced submission requires a fresh preview of the exact attempts. User/group overrides are retained. The timer is based on the original start; existing attempts may expire. Run outside exam hours.
 
 ## Lesson operations
 
