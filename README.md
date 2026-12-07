@@ -1,13 +1,13 @@
 # Bulk Sections & Quizzes Manager (`local_sectionbulk`)
 
-A Moodle local plugin for previewing and applying bulk changes to course sections and quizzes from the web administration interface, without using CLI scripts.
+A Moodle local plugin for previewing and applying bulk changes to course sections, quizzes and Lesson activities from the web administration interface, without using CLI scripts.
 
 **Developed by SiteEcuador · Msg. Franklin Moya**
 
 ## Compatibility
 
 - Minimum declared version: Moodle 4.3.
-- Designed for Moodle 4.3, 4.5 LTS, 5.0 and 5.1 environments.
+- Designed for Moodle 4.3 through Moodle 5.3 LTS environments.
 - Before production use, test the plugin on the exact Moodle/PHP/database combination used by the site.
 
 ## Scope selection
@@ -65,6 +65,27 @@ Available operations:
 
 When the grading method changes, the administrator can choose to recompute final quiz grades and update the Moodle gradebook. Quiz date changes also refresh quiz calendar events and open-attempt timing state.
 
+## Lesson operations
+
+Lesson activities can be targeted by:
+
+- All Lesson activities in the selected courses.
+- Exact Lesson name.
+- Activity ID number.
+- Optional section-number filter.
+
+Available operation:
+
+1. Set the **Lesson time limit** using Moodle's duration units.
+
+Safety behaviour:
+
+- By default, only lessons with no time limit (`timelimit = 0`) are modified.
+- Existing limits are shown in Preview and remain unchanged.
+- An explicit **Overwrite existing Lesson time limits** option is required to replace an active limit.
+- Lessons that allow offline attempts are skipped because Moodle does not allow offline attempts together with a time limit.
+- User/group Lesson time-limit overrides are reported but never modified.
+
 ## Safety
 
 - Requires capability `local/sectionbulk:manage`.
@@ -106,7 +127,7 @@ GNU GPL v3 or later.
 
 # Resumen en español
 
-Este plugin permite ejecutar desde la interfaz web las operaciones masivas que normalmente se realizaban por archivos PHP CLI: fechas y restricciones de secciones, creación de secciones y administración masiva de fechas, intentos y método de calificación de cuestionarios.
+Este plugin permite ejecutar desde la interfaz web las operaciones masivas que normalmente se realizaban por archivos PHP CLI: fechas y restricciones de secciones, creación de secciones, administración masiva de cuestionarios y configuración segura del límite de tiempo en actividades Lección.
 
 Incluye siempre una **Vista previa** antes de aplicar cambios y muestra por curso qué elemento será modificado.
 
