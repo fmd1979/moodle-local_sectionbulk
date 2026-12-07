@@ -616,7 +616,74 @@ class section_manager {
         return $this->row($course, $section, 'changed', $message, true);
     }
 
+    /**
+     * Change only the default quiz time limit, protecting existing limits and active attempts.
+     *
+     * @param \stdClass $course Course record.
+     * @param \stdClass $quiz Quiz record with module aliases.
+     * @param \stdClass $data Operation data.
+     * @param bool $apply Whether to apply the operation.
+     * @return array Result row.
+     */
+    private function process_quiz_timelimit(\stdClass $course, \stdClass $quiz, \stdClass $data, bool $apply): array {
+        $requested = (int)($data->quiztimelimit ?? 0);
+        if ($requested <= 0 || $requested > 2147483647) {
+            return $this->quiz_row($course, $quiz, 'error', get_string('validation_quiztimelimit', 'local_sectionbulk'), false);
+        }
+        // Re-read at apply time, so a limit enabled after preview is preserved by default.
+        $current = (int)$this->db->get_field('quiz', 'timelimit', ['id' => $quiz->id], MUST_EXIST);
+        $overrides = $this->db->count_records_select('quiz_overrides', 'quiz = :quizid AND timelimit IS NOT NULL',
+            ['quizid' => $quiz->id]);
+        $note = $overrides ? ' ' . get_string('detail_quiztimelimitoverrides', 'local_sectionbulk', $overrides) : '';
+        if ($current > 0 && (empty($data->quizoverwriteexisting) || $current === $requested)) {
+            $message = get_string('detail_quiztimelimitexisting', 'local_sectionbulk', format_time($current));
+            return $this->quiz_row($course, $quiz, 'unchanged', $message . $note, false);
+        }
+        $active = $this->db->record_exists_select('quiz_attempts',
+            'quiz = :quizid AND preview = 0 AND (state = :inprogress OR state = :overdue)',
+            ['quizid' => $quiz->id, 'inprogress' => 'inprogress', 'overdue' => 'overdue']);
+        if ($active) {
+            $message = get_string('detail_quiztimelimitactive', 'local_sectionbulk');
+            return $this->quiz_row($course, $quiz, 'skipped', $message . $note, false);
+        }
+        $values = (object)['old' => $current ? format_time($current) : get_string('quiztimelimitdisabled', 'local_sectionbulk'),
+            'new' => format_time($requested)];
+        $message = get_string('detail_quiztimelimitchange', 'local_sectionbulk', $values) . $note;
+        if (!$apply) {
+            return $this->quiz_row($course, $quiz, 'changed', $message, true);
+        }
+        try {
+            $cm = get_coursemodule_from_id('quiz', $quiz->cmid, $course->id, false, MUST_EXIST);
+            $context = \context_module::instance($cm->id);
+            require_capability('moodle/course:manageactivities', $context);
+            $transaction = $this->db->start_delegated_transaction();
+            try {
+                // Conditional update also protects against concurrent changes to the limit.
+                $this->db->execute('UPDATE {quiz} SET timelimit = :newlimit, timemodified = :modified
+                    WHERE id = :quizid AND timelimit = :oldlimit',
+                    ['newlimit' => $requested, 'modified' => time(), 'quizid' => $quiz->id, 'oldlimit' => $current]);
+                if ((int)$this->db->get_field('quiz', 'timelimit', ['id' => $quiz->id], MUST_EXIST) !== $requested) {
+                    $transaction->allow_commit();
+                    return $this->quiz_row($course, $quiz, 'skipped',
+                        get_string('detail_quiztimelimitconcurrent', 'local_sectionbulk'), false);
+                }
+                quiz_update_open_attempts(['quizid' => $quiz->id]);
+                \core\event\course_module_updated::create_from_cm($cm, $context)->trigger();
+                $transaction->allow_commit();
+            } catch (\Throwable $e) {
+                $transaction->rollback($e);
+            }
+            return $this->quiz_row($course, $quiz, 'applied', $message, true);
+        } catch (\Throwable $e) {
+            return $this->quiz_row($course, $quiz, 'error', $e->getMessage(), false);
+        }
+    }
+
     private function process_quiz(\stdClass $course, \stdClass $quiz, \stdClass $data, bool $apply): array {
+        if ($data->operation === 'quiz_timelimit_set') {
+            return $this->process_quiz_timelimit($course, $quiz, $data, $apply);
+        }
+
         $newopen = (int)$quiz->timeopen;
         $newclose = (int)$quiz->timeclose;
         $newattempts = (int)$quiz->attempts;
