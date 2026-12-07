@@ -617,6 +617,21 @@ class section_manager {
     }
 
     /**
+     * Return sorted IDs of unfinished non-preview attempts.
+     *
+     * @param int $quizid Quiz instance ID.
+     * @return int[]
+     */
+    private function active_quiz_attempt_ids(int $quizid): array {
+        $ids = $this->db->get_fieldset_select('quiz_attempts', 'id',
+            'quiz = :quizid AND preview = 0 AND (state = :inprogress OR state = :overdue)',
+            ['quizid' => $quizid, 'inprogress' => 'inprogress', 'overdue' => 'overdue']);
+        $ids = array_map('intval', $ids);
+        sort($ids, SORT_NUMERIC);
+        return $ids;
+    }
+
+    /**
      * Change only the default quiz time limit, protecting existing limits and active attempts.
      *
      * @param \stdClass $course Course record.
@@ -639,23 +654,47 @@ class section_manager {
             $message = get_string('detail_quiztimelimitexisting', 'local_sectionbulk', format_time($current));
             return $this->quiz_row($course, $quiz, 'unchanged', $message . $note, false);
         }
-        $active = $this->db->record_exists_select('quiz_attempts',
-            'quiz = :quizid AND preview = 0 AND (state = :inprogress OR state = :overdue)',
-            ['quizid' => $quiz->id, 'inprogress' => 'inprogress', 'overdue' => 'overdue']);
-        if ($active) {
-            $message = get_string('detail_quiztimelimitactive', 'local_sectionbulk');
+        $policy = $data->quizactivepolicy ?? 'skip';
+        if (!in_array($policy, ['skip', 'apply', 'finish'], true)) {
+            return $this->quiz_row($course, $quiz, 'error',
+                get_string('validation_quizactivepolicy', 'local_sectionbulk'), false);
+        }
+        $activeids = $this->active_quiz_attempt_ids((int)$quiz->id);
+        $activecount = count($activeids);
+        if ($activecount && $policy === 'skip') {
+            $message = get_string('detail_quiztimelimitactive', 'local_sectionbulk', $activecount);
             return $this->quiz_row($course, $quiz, 'skipped', $message . $note, false);
+        }
+        $cm = get_coursemodule_from_id('quiz', $quiz->cmid, $course->id, false, MUST_EXIST);
+        $context = \context_module::instance($cm->id);
+        if (!has_capability('moodle/course:manageactivities', $context)
+                || ($policy === 'finish' && !has_capability('mod/quiz:manage', $context))) {
+            return $this->quiz_row($course, $quiz, 'skipped',
+                get_string('detail_quizactivepermission', 'local_sectionbulk'), false);
         }
         $values = (object)['old' => $current ? format_time($current) : get_string('quiztimelimitdisabled', 'local_sectionbulk'),
             'new' => format_time($requested)];
         $message = get_string('detail_quiztimelimitchange', 'local_sectionbulk', $values) . $note;
+        if ($activecount && $policy === 'apply') {
+            $message .= ' ' . get_string('detail_quizactiveapply', 'local_sectionbulk', $activecount);
+        } else if ($policy === 'finish') {
+            $message .= ' ' . get_string('detail_quizactivefinish', 'local_sectionbulk', $activecount);
+        }
         if (!$apply) {
-            return $this->quiz_row($course, $quiz, 'changed', $message, true);
+            $row = $this->quiz_row($course, $quiz, 'changed', $message, true);
+            if ($policy === 'finish') {
+                $row['finishpreview'] = ['quizid' => (int)$quiz->id, 'oldlimit' => $current, 'ids' => $activeids];
+            }
+            return $row;
+        }
+        if ($policy === 'finish') {
+            $approved = $data->quizfinishpreview[(int)$quiz->id] ?? null;
+            if (!$approved || $approved['oldlimit'] !== $current || $approved['ids'] !== $activeids) {
+                return $this->quiz_row($course, $quiz, 'skipped',
+                    get_string('detail_quizactivechanged', 'local_sectionbulk'), false);
+            }
         }
         try {
-            $cm = get_coursemodule_from_id('quiz', $quiz->cmid, $course->id, false, MUST_EXIST);
-            $context = \context_module::instance($cm->id);
-            require_capability('moodle/course:manageactivities', $context);
             $transaction = $this->db->start_delegated_transaction();
             try {
                 // Conditional update also protects against concurrent changes to the limit.
@@ -666,6 +705,26 @@ class section_manager {
                     $transaction->allow_commit();
                     return $this->quiz_row($course, $quiz, 'skipped',
                         get_string('detail_quiztimelimitconcurrent', 'local_sectionbulk'), false);
+                }
+                if ($policy === 'finish') {
+                    if ($this->active_quiz_attempt_ids((int)$quiz->id) !== $activeids) {
+                        throw new \RuntimeException(get_string('detail_quizactivechanged', 'local_sectionbulk'));
+                    }
+                    foreach ($activeids as $attemptid) {
+                        $attempt = \mod_quiz\quiz_attempt::create($attemptid);
+                        if (!in_array($attempt->get_state(), ['inprogress', 'overdue'], true)) {
+                            throw new \RuntimeException(get_string('detail_quizactivechanged', 'local_sectionbulk'));
+                        }
+                        $now = time();
+                        if (method_exists($attempt, 'process_submit') && method_exists($attempt, 'process_grade_submission')) {
+                            $attempt->process_submit($now, false, $now, false);
+                            $attempt->process_grade_submission($now);
+                        } else {
+                            $attempt->process_finish($now, false, $now, false);
+                        }
+                    }
+                    $message = get_string('detail_quiztimelimitchange', 'local_sectionbulk', $values) . $note . ' '
+                        . get_string('detail_quizactivefinished', 'local_sectionbulk', $activecount);
                 }
                 quiz_update_open_attempts(['quizid' => $quiz->id]);
                 \core\event\course_module_updated::create_from_cm($cm, $context)->trigger();
