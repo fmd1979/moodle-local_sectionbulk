@@ -10,7 +10,7 @@
 Local plugin
 
 ## Short description
-Safely preview and apply bulk changes to Moodle course sections and quizzes by course IDs or category, including availability dates, profile/completion restrictions, section creation, quiz dates, attempts, and grading methods.
+Safely preview and apply bulk changes to Moodle course sections, quizzes and Lesson activities by course IDs or category, including availability dates, profile/completion restrictions, section creation, quiz dates/attempts/grading methods, and safe Lesson time-limit activation.
 
 ## Credits
 Developed by **SiteEcuador · Msg. Franklin Moya**.
@@ -19,7 +19,7 @@ Developed by **SiteEcuador · Msg. Franklin Moya**.
 GNU GPL v3 or later.
 
 ## Compatibility target
-Moodle 4.3 through 5.2.
+Moodle 4.3 through 5.3 LTS.
 
 ## Checklist
 - [x] Public GitHub repository created.
